@@ -4,6 +4,15 @@
 
 Protótipo de jogo de batalha por turnos para o 6º e o 7º ano: o aluno só age quando acerta uma questão de matemática.
 
+**Versão 2.2 (elementos novos)**
+
+- Quatro elementos novos nas ilhas do 8º e do 9º ano: **Gelo** (Potências e raízes) e **Vento** (Porcentagem e estatística) no Mundo 3; **Luz** (Equações e funções) e **Sombra** (Geometria) no Mundo 4. O progresso não mudou: só o tema dessas ilhas.
+- Cada elemento novo tem ilha, cenário de batalha, 2 monstros, chefão, ovo e 3 criaturas (Floquito, Ventino, Faroli e Umbri, com as evoluções).
+- Fraquezas novas: Fogo vence Gelo, Gelo vence Planta, Vento vence Fogo, Pedra vence Vento, Luz e Sombra se vencem.
+- Ovo de prêmio das ilhas: na ilha da própria série, com 100% das estrelas; na ilha de outra série, basta terminar (e os 100% dão um baú épico).
+- Roleta com os 10 ovos: os 4 novos com 3% cada e o Infinito com 2%.
+- Ovo do Infinito redesenhado: casca de galáxia, coroa de ouro, anel orbital com gemas e o ∞ dourado.
+
 **Versão 2.1 (recompensas)**
 
 - Criaturas novas, as **criaturas geométricas**: cada elemento tem uma forma da matemática (fogo = triângulo, água = círculo, planta = espiral, pedra = hexágono, raio = zigue-zague, infinito = ∞). No estágio 1 a criatura é lisa como o avatar; a cada evolução a forma vira cristal lapidado. Os ovos ganharam a forma do elemento na casca.
