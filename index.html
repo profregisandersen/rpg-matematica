@@ -611,6 +611,9 @@ i.dia.ok{background:var(--c);border-color:var(--c)}i.dia.agora{border-color:var(
 .passe-lin.lib{opacity:1}
 .passe-lin.pego{opacity:.75}
 .passe-num{flex:none;width:24px;text-align:center;font-size:13px;color:var(--ouro)}
+
+/* carteirinha: avatar e criatura juntos no centro; o pedestal fica embaixo da criatura */
+.carteirinha .palco-c::after{left:calc(max(18px, 50% - 160px) + 255px)}
 </style>
 </head>
 <body>
@@ -3318,7 +3321,7 @@ function renderConta() {
   const tur = ONLINE && CONTA ? CONTA.turma : null;
   const dados = [[ONLINE ? 'Usuário' : 'E-mail ou usuário', ONLINE && CONTA ? '@' + CONTA.usuario : mascarar(P.login)], ['Escola', 'SESI Gama'], ['Turma', tur ? tur.nome + ' · ' + tur.serie + 'º ano' : ONLINE ? 'nenhuma ainda' : 'definida pelo professor'], ['Turno', tur ? tur.turno : 'definido pelo professor'], ['Professor (GM)', P.gm ? 'você' : 'definido pelo professor'], ['Na arena desde', MESES[d.getMonth()] + ' de ' + d.getFullYear()]];
   $('t-conta').innerHTML = `<div class="topo"><h1 class="titulo">Conta</h1><p class="cp moedas">${MOEDA}${P.moedas}</p></div>`
-    + `<div class="carteirinha"><div class="palco-c" style="height:214px;justify-content:flex-start;padding:0 0 8px 18px">${molduraAv(P.moldura, avatarHTML(P.av, 5))}<div class="flutua" style="position:absolute;right:8px;top:34px;filter:drop-shadow(0 0 12px ${E.cor}88)">${criaHTML(P.el, nivelVisto(), 150)}</div><p class="rot" style="position:absolute;left:10px;top:10px;padding:3px 8px;background:var(--card);border:1px solid var(--borda);color:var(--ciano)">CARTEIRINHA DA ARENA</p><button id="ct-liga-mini" aria-label="Liga ${esc(ligaNome(ligaIdx()))}" style="position:absolute;left:10px;bottom:10px;border:0;background:transparent;padding:0;display:flex;align-items:center;gap:6px">${ligaMini(ligaIdx(), 34)}<span class="cp" style="font-size:12px;color:var(--texto)">${esc(ligaNome(ligaIdx()).toUpperCase())}</span></button></div>`
+    + `<div class="carteirinha"><div class="palco-c" style="height:214px;justify-content:flex-start;padding:0 0 8px max(18px, calc(50% - 160px))">${molduraAv(P.moldura, avatarHTML(P.av, 5))}<div class="flutua" style="position:absolute;left:calc(max(18px, 50% - 160px) + 180px);top:34px;filter:drop-shadow(0 0 12px ${E.cor}88)">${criaHTML(P.el, nivelVisto(), 150)}</div><p class="rot" style="position:absolute;left:10px;top:10px;padding:3px 8px;background:var(--card);border:1px solid var(--borda);color:var(--ciano)">CARTEIRINHA DA ARENA</p><button id="ct-liga-mini" aria-label="Liga ${esc(ligaNome(ligaIdx()))}" style="position:absolute;left:max(10px, calc(50% - 168px));bottom:10px;border:0;background:transparent;padding:0;display:flex;align-items:center;gap:6px">${ligaMini(ligaIdx(), 34)}<span class="cp" style="font-size:12px;color:var(--texto)">${esc(ligaNome(ligaIdx()).toUpperCase())}</span></button></div>`
     + `<div style="padding:12px 14px;display:flex;flex-direction:column;gap:6px"><p class="cp" style="margin:0;font-size:22px;color:var(--amarelo)">${esc(nickExib())}</p><button data-titulo-conta class="titulo-btn" aria-label="Escolher título"></button>`
     + `<div style="display:flex;gap:6px;flex-wrap:wrap"><span class="cp selo-nv">NÍVEL ${nv.n}</span><span class="cp selo-nv" style="background:${E.cor}22;color:${E.cor}">${esc(nomeCria(P.el, nivelVisto()).toUpperCase())}</span>${P.gm ? '<span class="cp selo-nv" style="background:rgba(232,196,120,.15);color:var(--amarelo)">PROFESSOR · GM</span>' : ''}</div>`
     + `<p class="aviso" style="font-size:12px">${P.partidas} partida${P.partidas === 1 ? '' : 's'} · ${P.xp} XP no total · ${etapasFeitas()} etapa${etapasFeitas() === 1 ? '' : 's'} da trilha</p></div></div>`
@@ -5553,10 +5556,10 @@ function ganharOvoConquista(motivo) {
   nivelSubiu = function (n) {
     nivelSubiuBase(n);
     if (!P.marcosNivel) P.marcosNivel = [];
-    if ((n === 10 || n === 30) && !P.marcosNivel.includes(n)) { P.marcosNivel.push(n); setTimeout(() => ganharOvoConquista('NÍVEL ' + n + '!'), 2200); }
+    if ((n === 10 || n === 30) && !P.marcosNivel.includes(n)) { P.marcosNivel.push(n); setTimeout(() => abrirBau('epico', 'Nível ' + n + '!'), 2200); }   // ovo só vem das ilhas
   };
 }
-/* Torre da guilda: baú raro a cada 10 andares e ovo no andar 50 (só conta o que a guilda subir com você nela) */
+/* Torre da guilda: baú raro a cada 10 andares e épico nos andares 50 e 100 (só conta o que a guilda subir com você nela) */
 function checarTorre() {
   if (typeof GUILDA === 'undefined' || !GUILDA || !GUILDA.andar || !P) return;
   const subido = GUILDA.andar - 1;
@@ -5564,8 +5567,7 @@ function checarTorre() {
   for (let m = 10; m <= Math.min(subido, 100); m += 10) {
     if (m <= P.torreBase || P.torreMarcos.includes(m)) continue;
     P.torreMarcos.push(m);
-    if (m === 50) ganharOvoConquista('ANDAR 50 DA TORRE');
-    abrirBau(m === 100 ? 'epico' : 'raro', 'Andar ' + m + ' da Torre');
+    abrirBau(m % 50 === 0 ? 'epico' : 'raro', 'Andar ' + m + ' da Torre');   // andares 50 e 100: épico
   }
 }
 

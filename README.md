@@ -13,7 +13,7 @@ Protótipo de jogo de batalha por turnos para o 6º e o 7º ano: o aluno só age
 - **Passe do Bimestre**, grátis: cada 100 XP no bimestre libera um dos 20 prêmios.
 - **Títulos** embaixo do nome (Conta e sala de espera) e **reações** na sala de espera.
 - **Coleção cosplay** na loja: ninja, fada, guerreiro, mago, pirata e astronauta (roupa e acessório de cada um).
-- Ovos por conquista: nível 10 e 30 do avatar e andar 50 da Torre, além das ilhas com 100% das estrelas.
+- O ovo só vem das ilhas (100% das estrelas). Nível 10 e 30 do avatar e andares 50 e 100 da Torre dão baú épico.
 
 **Versão 2.0 (celular)**
 
