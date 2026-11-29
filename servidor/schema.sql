@@ -738,6 +738,255 @@ begin
     select gm_nick, acao, alvo, criado_em from public.registro_admin order by criado_em desc limit 100) x);
 end $$;
 
+-- =====================================================================
+-- 2.3 · Estudo dirigido: o professor escreve as perguntas (3 alternativas),
+-- o aluno responde uma vez e o servidor corrige. O gabarito nunca vai para o aluno.
+-- =====================================================================
+create table if not exists public.estudos (
+  id bigint generated always as identity primary key,
+  turma_id uuid not null references public.turmas (id) on delete cascade,
+  professor_id uuid references public.perfis (id) on delete set null,
+  titulo text not null check (char_length(titulo) between 2 and 60),
+  questoes jsonb not null,
+  ativo boolean not null default true,
+  criado_em timestamptz not null default now()
+);
+create index if not exists estudos_turma on public.estudos (turma_id, criado_em);
+create table if not exists public.estudo_respostas (
+  estudo_id bigint not null references public.estudos (id) on delete cascade,
+  aluno_id uuid not null references public.perfis (id) on delete cascade,
+  escolhas jsonb not null,
+  acertos int not null,
+  total int not null,
+  criado_em timestamptz not null default now(),
+  primary key (estudo_id, aluno_id)
+);
+alter table public.estudos enable row level security;
+alter table public.estudo_respostas enable row level security;
+revoke all on public.estudos, public.estudo_respostas from anon, authenticated;
+
+create or replace function public.prof_criar_estudo(p_titulo text, p_turma uuid, p_questoes jsonb) returns json
+language plpgsql volatile security definer set search_path = public as $$
+declare u uuid := public._so_gm(); q jsonb; n int; novo bigint; limpo jsonb := '[]'::jsonb;
+begin
+  if not exists (select 1 from public.turmas where id = p_turma) then raise exception 'turma_nao_existe'; end if;
+  if char_length(trim(coalesce(p_titulo, ''))) not between 2 and 60 then raise exception 'estudo_invalido'; end if;
+  if jsonb_typeof(p_questoes) <> 'array' then raise exception 'estudo_invalido'; end if;
+  n := jsonb_array_length(p_questoes);
+  if n < 1 or n > 20 then raise exception 'estudo_invalido'; end if;
+  for q in select * from jsonb_array_elements(p_questoes) loop
+    if jsonb_typeof(q -> 'a') <> 'array' or jsonb_array_length(q -> 'a') <> 3
+       or char_length(trim(coalesce(q ->> 'p', ''))) not between 2 and 400
+       or char_length(trim(coalesce(q -> 'a' ->> 0, ''))) not between 1 and 120
+       or char_length(trim(coalesce(q -> 'a' ->> 1, ''))) not between 1 and 120
+       or char_length(trim(coalesce(q -> 'a' ->> 2, ''))) not between 1 and 120
+       or coalesce(q ->> 'c', '') not in ('0', '1', '2') then raise exception 'estudo_invalido'; end if;
+    limpo := limpo || jsonb_build_array(jsonb_build_object('p', trim(q ->> 'p'),
+      'a', jsonb_build_array(trim(q -> 'a' ->> 0), trim(q -> 'a' ->> 1), trim(q -> 'a' ->> 2)), 'c', (q ->> 'c')::int));
+  end loop;
+  insert into public.estudos (turma_id, professor_id, titulo, questoes) values (p_turma, u, trim(p_titulo), limpo) returning id into novo;
+  return json_build_object('id', novo);
+end $$;
+
+create or replace function public.prof_estudos() returns json
+language plpgsql stable security definer set search_path = public as $$
+begin
+  perform public._so_gm();
+  return coalesce((select json_agg(json_build_object(
+    'id', e.id, 'titulo', e.titulo, 'ativo', e.ativo, 'criado', e.criado_em, 'questoes', e.questoes,
+    'turma', json_build_object('id', t.id, 'nome', t.nome, 'serie', t.serie),
+    'professor', (select nick from public.perfis where id = e.professor_id),
+    'alunos', (select coalesce(json_agg(json_build_object('id', p.id, 'nick', p.nick, 'usuario', p.usuario,
+        'acertos', r.acertos, 'total', r.total, 'escolhas', r.escolhas, 'quando', r.criado_em) order by lower(p.nick)), '[]'::json)
+      from public.perfis p left join public.estudo_respostas r on r.aluno_id = p.id and r.estudo_id = e.id
+      where p.turma_id = e.turma_id and not p.gm)
+  ) order by e.criado_em desc) from public.estudos e join public.turmas t on t.id = e.turma_id), '[]'::json);
+end $$;
+
+create or replace function public.prof_ativar_estudo(p_id bigint, p_ativo boolean) returns void
+language plpgsql volatile security definer set search_path = public as $$
+begin
+  perform public._so_gm();
+  update public.estudos set ativo = p_ativo where id = p_id;
+  if not found then raise exception 'estudo_nao_existe'; end if;
+end $$;
+
+create or replace function public.prof_apagar_estudo(p_id bigint) returns void
+language plpgsql volatile security definer set search_path = public as $$
+declare t text;
+begin
+  perform public._so_gm();
+  delete from public.estudos where id = p_id returning titulo into t;
+  if t is null then raise exception 'estudo_nao_existe'; end if;
+  perform public._registrar('apagou o estudo dirigido', t);
+end $$;
+
+create or replace function public.meus_estudos() returns json
+language plpgsql stable security definer set search_path = public as $$
+declare u uuid := public._uid();
+begin
+  return coalesce((select json_agg(json_build_object(
+    'id', e.id, 'titulo', e.titulo, 'criado', e.criado_em,
+    'questoes', (select json_agg(json_build_object('p', q ->> 'p', 'a', q -> 'a')) from jsonb_array_elements(e.questoes) q),
+    'feito', r.aluno_id is not null, 'acertos', r.acertos, 'total', r.total
+  ) order by (r.aluno_id is not null), e.criado_em desc)
+  from public.estudos e join public.perfis p on p.id = u and p.turma_id = e.turma_id
+  left join public.estudo_respostas r on r.estudo_id = e.id and r.aluno_id = u
+  where e.ativo or r.aluno_id is not null), '[]'::json);
+end $$;
+
+create or replace function public.responder_estudo(p_id bigint, p_escolhas jsonb) returns json
+language plpgsql volatile security definer set search_path = public as $$
+declare u uuid := public._uid(); e public.estudos; n int; ac int := 0; i int; certo jsonb := '[]'::jsonb; ok boolean;
+begin
+  select e2.* into e from public.estudos e2 join public.perfis p on p.id = u and p.turma_id = e2.turma_id where e2.id = p_id;
+  if e.id is null then raise exception 'estudo_nao_existe'; end if;
+  if not e.ativo then raise exception 'estudo_fechado'; end if;
+  if exists (select 1 from public.estudo_respostas where estudo_id = p_id and aluno_id = u) then raise exception 'estudo_ja_feito'; end if;
+  n := jsonb_array_length(e.questoes);
+  if jsonb_typeof(p_escolhas) <> 'array' or jsonb_array_length(p_escolhas) <> n then raise exception 'estudo_invalido'; end if;
+  for i in 0 .. n - 1 loop
+    ok := (p_escolhas ->> i) = (e.questoes -> i ->> 'c');
+    if ok then ac := ac + 1; end if;
+    certo := certo || to_jsonb(ok);
+  end loop;
+  insert into public.estudo_respostas (estudo_id, aluno_id, escolhas, acertos, total) values (p_id, u, p_escolhas, ac, n);
+  return json_build_object('acertos', ac, 'total', n, 'certo', certo);
+end $$;
+
+-- =====================================================================
+-- 2.3 · Amigos (sem chat), quem está online e convites para a sala.
+-- "Online" = o app avisou o servidor nos últimos 90 segundos (sem Realtime,
+-- para não gastar as conexões do plano grátis).
+-- =====================================================================
+alter table public.perfis add column if not exists visto_em timestamptz;
+create table if not exists public.amizades (
+  de uuid not null references public.perfis (id) on delete cascade,
+  para uuid not null references public.perfis (id) on delete cascade,
+  aceita boolean not null default false,
+  criado_em timestamptz not null default now(),
+  primary key (de, para),
+  check (de <> para)
+);
+create index if not exists amizades_para on public.amizades (para);
+create table if not exists public.convites (
+  id bigint generated always as identity primary key,
+  de uuid not null references public.perfis (id) on delete cascade,
+  para uuid not null references public.perfis (id) on delete cascade,
+  sala text not null check (sala ~ '^[A-Z0-9]{3,8}$'),
+  criado_em timestamptz not null default now()
+);
+create index if not exists convites_para on public.convites (para, criado_em);
+create index if not exists convites_de on public.convites (de, criado_em);
+alter table public.amizades enable row level security;
+alter table public.convites enable row level security;
+revoke all on public.amizades, public.convites from anon, authenticated;
+
+create or replace function public._amigos(u uuid, a uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.amizades where aceita and ((de = u and para = a) or (de = a and para = u)));
+$$;
+create or replace function public._colega(u uuid, a uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.perfis x join public.perfis y on y.turma_id = x.turma_id where x.id = u and y.id = a and x.turma_id is not null);
+$$;
+create or replace function public._jog_json(p public.perfis) returns json
+language sql stable security definer set search_path = public as $$
+  select json_build_object('id', p.id, 'nick', p.nick, 'av', p.dados -> 'av', 'el', p.dados ->> 'el', 'mol', coalesce(p.dados ->> 'moldura', ''),
+    'nc', case when (p.dados ->> 'nc') ~ '^[0-9]{1,3}$' then (p.dados ->> 'nc')::int else p.nivel end, 'nivel', p.nivel,
+    'online', p.visto_em is not null and p.visto_em > now() - interval '90 seconds');
+$$;
+
+-- chamado pelo app a cada ~20 s enquanto está aberto: marca online e entrega os convites
+create or replace function public.ping_online() returns json
+language plpgsql volatile security definer set search_path = public as $$
+declare u uuid := public._uid();
+begin
+  update public.perfis set visto_em = now() where id = u and (visto_em is null or visto_em < now() - interval '45 seconds');
+  delete from public.convites where criado_em < now() - interval '3 minutes';
+  return json_build_object(
+    'convites', (select coalesce(json_agg(json_build_object('id', c.id, 'sala', c.sala, 'nick', p.nick, 'av', p.dados -> 'av') order by c.id), '[]'::json)
+      from public.convites c join public.perfis p on p.id = c.de where c.para = u and c.criado_em > now() - interval '2 minutes'),
+    'pedidos', (select count(*) from public.amizades where para = u and not aceita));
+end $$;
+
+create or replace function public.meus_amigos() returns json
+language plpgsql stable security definer set search_path = public as $$
+declare u uuid := public._uid();
+begin
+  return json_build_object(
+    'amigos', (select coalesce(json_agg(public._jog_json(p) order by (p.visto_em > now() - interval '90 seconds') desc nulls last, lower(p.nick)), '[]'::json)
+      from public.perfis p where public._amigos(u, p.id)),
+    'pedidos', (select coalesce(json_agg(public._jog_json(p) order by a.criado_em), '[]'::json)
+      from public.amizades a join public.perfis p on p.id = a.de where a.para = u and not a.aceita),
+    'enviados', (select coalesce(json_agg(json_build_object('id', p.id, 'nick', p.nick) order by a.criado_em), '[]'::json)
+      from public.amizades a join public.perfis p on p.id = a.para where a.de = u and not a.aceita));
+end $$;
+
+create or replace function public.pedir_amizade(p_nick text) returns json
+language plpgsql volatile security definer set search_path = public as $$
+declare u uuid := public._uid(); a public.perfis;
+begin
+  select * into a from public.perfis where lower(nick) = lower(trim(p_nick)) and not bloqueado;
+  if a.id is null then raise exception 'amigo_nao_existe'; end if;
+  if a.id = u then raise exception 'amigo_voce'; end if;
+  if public._amigos(u, a.id) then raise exception 'ja_amigos'; end if;
+  -- ele já tinha pedido? então vira amizade na hora
+  if exists (select 1 from public.amizades where de = a.id and para = u) then
+    update public.amizades set aceita = true where de = a.id and para = u;
+    return json_build_object('aceito', true, 'nick', a.nick);
+  end if;
+  if (select count(*) from public.amizades where de = u and not aceita) >= 20 then raise exception 'muitos_pedidos'; end if;
+  if (select count(*) from public.amizades where de = u or para = u) >= 100 then raise exception 'amigos_cheio'; end if;
+  insert into public.amizades (de, para) values (u, a.id) on conflict do nothing;
+  return json_build_object('aceito', false, 'nick', a.nick);
+end $$;
+
+create or replace function public.responder_amizade(p_aluno uuid, p_aceitar boolean) returns void
+language plpgsql volatile security definer set search_path = public as $$
+declare u uuid := public._uid();
+begin
+  if p_aceitar then update public.amizades set aceita = true where de = p_aluno and para = u and not aceita;
+  else delete from public.amizades where de = p_aluno and para = u and not aceita; end if;
+end $$;
+
+create or replace function public.desfazer_amizade(p_aluno uuid) returns void
+language plpgsql volatile security definer set search_path = public as $$
+declare u uuid := public._uid();
+begin
+  delete from public.amizades where (de = u and para = p_aluno) or (de = p_aluno and para = u);
+end $$;
+
+-- quem o anfitrião pode chamar: amigos e colegas da mesma turma que estão online
+create or replace function public.online_para_convite() returns json
+language plpgsql stable security definer set search_path = public as $$
+declare u uuid := public._uid();
+begin
+  return (select coalesce(json_agg(x.j order by x.amigo desc, x.nick), '[]'::json) from (
+    select public._jog_json(p)::jsonb || jsonb_build_object('amigo', public._amigos(u, p.id)) as j, public._amigos(u, p.id) as amigo, lower(p.nick) as nick
+    from public.perfis p
+    where p.id <> u and not p.bloqueado and p.visto_em > now() - interval '90 seconds'
+      and (public._amigos(u, p.id) or public._colega(u, p.id))
+    limit 40) x);
+end $$;
+
+create or replace function public.convidar(p_aluno uuid, p_sala text) returns void
+language plpgsql volatile security definer set search_path = public as $$
+declare u uuid := public._uid();
+begin
+  if not (public._amigos(u, p_aluno) or public._colega(u, p_aluno)) then raise exception 'convite_proibido'; end if;
+  if exists (select 1 from public.convites where de = u and para = p_aluno and criado_em > now() - interval '60 seconds') then raise exception 'convite_espera'; end if;
+  if (select count(*) from public.convites where de = u and criado_em > now() - interval '60 seconds') >= 8 then raise exception 'convite_espera'; end if;
+  insert into public.convites (de, para, sala) values (u, p_aluno, upper(p_sala));
+end $$;
+
+create or replace function public.responder_convite(p_id bigint) returns void
+language plpgsql volatile security definer set search_path = public as $$
+declare u uuid := public._uid();
+begin
+  delete from public.convites where id = p_id and para = u;
+end $$;
+
 -- ---------- Quem pode chamar o quê ----------
 revoke all on all functions in schema public from public, anon;
 grant execute on function
@@ -750,7 +999,11 @@ grant execute on function
   public.editar_guilda(text, jsonb), public.remover_membro(uuid), public.abrir_porta(), public.iniciar_investida(),
   public.finalizar_investida(bigint, int, int), public.rankings_torre(), public.apagar_guilda(text), public.passar_lideranca(uuid),
   public.adm_jogadores(), public.adm_mudar_turma(uuid, uuid), public.adm_bloquear(uuid, boolean), public.adm_apagar_conta(uuid, text),
-  public.adm_guildas(), public.adm_renomear_guilda(uuid, text), public.adm_apagar_guilda(uuid, text), public.adm_registro()
+  public.adm_guildas(), public.adm_renomear_guilda(uuid, text), public.adm_apagar_guilda(uuid, text), public.adm_registro(),
+  public.prof_criar_estudo(text, uuid, jsonb), public.prof_estudos(), public.prof_ativar_estudo(bigint, boolean), public.prof_apagar_estudo(bigint),
+  public.meus_estudos(), public.responder_estudo(bigint, jsonb),
+  public.ping_online(), public.meus_amigos(), public.pedir_amizade(text), public.responder_amizade(uuid, boolean), public.desfazer_amizade(uuid),
+  public.online_para_convite(), public.convidar(uuid, text), public.responder_convite(bigint)
 to authenticated;
 
 -- ---------- Código secreto dos professores ----------

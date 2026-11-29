@@ -4,6 +4,19 @@
 
 Protótipo de jogo de batalha por turnos para o 6º e o 7º ano: o aluno só age quando acerta uma questão de matemática.
 
+**Versão 2.3 (versão redonda: celular e computador)**
+
+- **Estudo dirigido**: o professor escreve as perguntas com 3 alternativas e marca a certa (tela Turma → Estudo dirigido). O aluno vê no Início, responde uma vez e ganha +10 XP e +5 moedas por acerto. O servidor corrige e o gabarito nunca vai para o aparelho do aluno. O professor vê quem fez e quem não fez, a nota de 0 a 10, o % de acerto de cada pergunta e baixa as notas em planilha (abre no Excel). Dá para encerrar, reabrir e apagar.
+- **Amigos** (sem chat): pedido pelo nick, o colega precisa aceitar. Na lista aparece quem está online agora.
+- **Convites**: na sala de espera, o anfitrião vê os amigos e os colegas de turma online e toca em CHAMAR. O convite aparece na tela do colega com ENTRAR e AGORA NÃO. Limite de 1 convite por pessoa a cada minuto.
+- "Online" é marcado pelo próprio app a cada 20 segundos, sem gastar as conexões ao vivo do plano grátis do Supabase.
+- **Vida pelo estágio da criatura** na Arena: ovo e básico 100, estágio 1 150, estágio 2 200. A cura respeita a vida máxima.
+- **Passe**: o de Nov–Dez 2026 termina em 31/12. A partir de 2027 o passe é **por trimestre** (Jan–Mar, Abr–Jun, Jul–Set, Out–Dez), com 150 XP por nível.
+- Batalha: as fichas dos adversários saíram de cima das criaturas e ficaram numa faixa no topo (toque na ficha também escolhe o alvo).
+- Resultado: faixa dourada quando o avatar sobe de nível. No computador, pódio à esquerda e XP à direita.
+- Coleção conta os 10 ovos. Faroli (Luz) ficou dourado-claro.
+- **Precisa rodar o `servidor/schema.sql` atualizado** no SQL Editor do Supabase. Enquanto ele não roda, estudo dirigido, amigos e convites ficam escondidos e o resto do jogo funciona normal.
+
 **Versão 2.2 (elementos novos)**
 
 - Quatro elementos novos nas ilhas do 8º e do 9º ano: **Gelo** (Potências e raízes) e **Vento** (Porcentagem e estatística) no Mundo 3; **Luz** (Equações e funções) e **Sombra** (Geometria) no Mundo 4. O progresso não mudou: só o tema dessas ilhas.
@@ -19,7 +32,7 @@ Protótipo de jogo de batalha por turnos para o 6º e o 7º ano: o aluno só age
 - Animações de recompensa: moedas voando até o contador, baú que treme e abre, ovo novo, título novo. Todas duram menos de 3 segundos e pulam com um toque.
 - Sons novos: botões, abas, teclado, moedas, compra, baús. Os sons de botões têm uma chave própria nos Ajustes.
 - **Baús** comum, raro e épico (moedas, reações, títulos e peças cosplay; item repetido vira moedas). Nunca são vendidos.
-- **Passe do Bimestre**, grátis: cada 100 XP no bimestre libera um dos 20 prêmios.
+- **Passe do Bimestre** (em 2027 vira trimestral), grátis: cada 100 XP no bimestre libera um dos 20 prêmios.
 - **Títulos** embaixo do nome (Conta e sala de espera) e **reações** na sala de espera.
 - **Coleção cosplay** na loja: ninja, fada, guerreiro, mago, pirata e astronauta (roupa e acessório de cada um).
 - O ovo só vem das ilhas (100% das estrelas). Nível 10 e 30 do avatar e andares 50 e 100 da Torre dão baú épico.
@@ -31,7 +44,6 @@ Protótipo de jogo de batalha por turnos para o 6º e o 7º ano: o aluno só age
 - Toda a arte refeita em pixel art: avatar Chibi (frente e costas, com todas as opções de antes), 24 criaturas, 10 monstros, 5 chefões de ilha, o Chefão da Sala, as ilhas do mapa e 8 cenários de batalha.
 - O save não mudou: contas, progresso, moedas, itens e turmas continuam iguais.
 - A versão 1.0 continua em `v1/` por algumas semanas, como plano de volta.
-- O formato de computador ainda usa o arranjo da 1.0 com o visual novo; ele será refeito depois.
 
 **Versão 1.0 (com servidor)**
 
