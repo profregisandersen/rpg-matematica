@@ -11,7 +11,7 @@ Protótipo de jogo de batalha por turnos para o 6º e o 7º ano: o aluno só age
 - Fraquezas novas: Fogo vence Gelo, Gelo vence Planta, Vento vence Fogo, Pedra vence Vento, Luz e Sombra se vencem.
 - Ovo de prêmio das ilhas: na ilha da própria série, com 100% das estrelas; na ilha de outra série, basta terminar (e os 100% dão um baú épico).
 - Roleta com os 10 ovos: os 4 novos com 3% cada e o Infinito com 2%.
-- Ovo do Infinito redesenhado: casca de galáxia, coroa de ouro, anel orbital com gemas e o ∞ dourado.
+- Ovo do Infinito redesenhado: casca de galáxia, coroa de ouro, anel orbital com gemas e o ∞ dourado. A linha do Infinito virou a **Singularidade**: um buraco negro vivo (Pontinho Escuro, Vórtice e Singularidade).
 
 **Versão 2.1 (recompensas)**
 
