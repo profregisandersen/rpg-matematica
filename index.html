@@ -3107,7 +3107,7 @@ function mapaHTML() {
   h += '</div>';
   return h;
 }
-function ajustarMapa() { const m = $('mapa'), i = $('mapa-in'); const pai = m && (largo() ? m.parentElement : m.closest('.tela')); if (!m || !i || !pai.clientWidth) return; const cs = getComputedStyle(pai), livre = pai.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight); let sc = Math.min(1, livre / 354); if (largo()) { const alto = window.innerHeight - m.getBoundingClientRect().top + (m.closest('.tela') || pai).scrollTop - 24; sc = Math.max(1, Math.min(livre / 354, alto / 392)); } i.style.transform = `scale(${sc})`; m.style.width = Math.round(354 * sc) + 'px'; m.style.height = Math.round(392 * sc) + 'px'; }
+function ajustarMapa() { const m = $('mapa'), i = $('mapa-in'); const pai = m && (largo() ? m.parentElement : m.closest('.tela')); if (!m || !i || !pai.clientWidth) return; const cs = getComputedStyle(pai), livre = pai.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight); let sc = Math.min(1, livre / 354); if (largo()) { const tela = m.closest('.tela') || pai, rt = tela.getBoundingClientRect(); /* posição do mapa dentro da tela, sem depender da rolagem */ const topo = m.getBoundingClientRect().top - rt.top + tela.scrollTop + Math.max(0, rt.top), alto = window.innerHeight - topo - 24; sc = Math.max(1, Math.min(livre / 354, alto / 392)); } i.style.transform = `scale(${sc})`; m.style.width = Math.round(354 * sc) + 'px'; m.style.height = Math.round(392 * sc) + 'px'; }
 window.addEventListener('resize', ajustarMapa);
 function ligarMapa() {
   const t = $('t-inicio');
@@ -3117,7 +3117,9 @@ function ligarMapa() {
     UI.desafios = false;
     const k = +b.dataset.mundo;
     if (!mundoLiberado(k)) { if (k >= 2) escolherSerie(k); else avisar('O Mundo 2 (7º ano) abre quando você vencer o Chefão do Raio do Mundo 1.'); return; }
-    UI.regiao = [k, 0]; UI.destaque = null; renderInicio(); const m = $('t-inicio').querySelector('.mapa'); if (m) m.scrollIntoView({ block: 'start' });
+    UI.regiao = [k, 0]; UI.destaque = null; const y = t.scrollTop; renderInicio();
+    /* no computador o mapa já está à vista: mantém a rolagem (antes rolava e o mapa crescia a cada troca) */
+    if (largo()) $('t-inicio').scrollTop = y; else { const m = $('t-inicio').querySelector('.mapa'); if (m) m.scrollIntoView({ block: 'start' }); }
   });
   t.querySelectorAll('[data-regiao]').forEach(b => b.onclick = () => { UI.regiao = [UI.regiao[0], +b.dataset.regiao]; UI.destaque = null; const y = t.scrollTop; renderInicio(); $('t-inicio').scrollTop = y; });
   t.querySelectorAll('[data-etapa]').forEach(b => b.onclick = () => abrirEtapa(+b.dataset.etapa));
